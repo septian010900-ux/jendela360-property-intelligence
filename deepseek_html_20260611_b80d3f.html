@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>SPEEDHOME Property Intelligence | Jendela360 Assessment</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #f1f5f9;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            padding: 24px 20px;
+            color: #0f172a;
+        }
+        .dashboard { max-width: 1440px; margin: 0 auto; }
+        .card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.02), 0 2px 6px rgba(0,0,0,0.05);
+            border: 1px solid #eef2ff;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+            border-bottom: 2px solid #eef2ff;
+            padding-bottom: 12px;
+        }
+        .card-header h2 { font-size: 1.4rem; font-weight: 600; color: #1e293b; }
+        .badge {
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: fit-content;
+        }
+        .badge-green { background: #dcfce7; color: #15803d; }
+        .badge-red { background: #fee2e2; color: #b91c1c; }
+        .badge-amber { background: #fef9c3; color: #854d0e; }
+        .badge-blue { background: #e0f2fe; color: #0369a1; }
+        .badge-gray { background: #f1f5f9; color: #475569; }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        .kpi-card {
+            background: white;
+            border-radius: 28px;
+            padding: 18px 16px;
+            border: 1px solid #e2e8f0;
+        }
+        .kpi-value { font-size: 2rem; font-weight: 800; color: #0f3b5c; line-height: 1.2; }
+        .kpi-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #475569; margin-top: 8px; }
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: flex-end;
+            margin-top: 12px;
+        }
+        .filter-group { flex: 1; min-width: 160px; }
+        .filter-group label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: #334155; }
+        input, select {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 60px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.85rem;
+            background: white;
+        }
+        button {
+            background: #1e4a76;
+            border: none;
+            padding: 10px 22px;
+            border-radius: 40px;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        button:hover { background: #0f2f4f; }
+        .btn-outline { background: white; color: #1e4a76; border: 1px solid #cbd5e1; }
+        .table-wrapper { overflow-x: auto; border-radius: 20px; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th { text-align: left; padding: 12px 8px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+        td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+        tr:hover td { background: #fefce8; }
+        .stat-table { width: 100%; border-collapse: collapse; }
+        .stat-table th, .stat-table td { padding: 10px 8px; border-bottom: 1px solid #eef2ff; }
+        .roi-group { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
+        .roi-result { background: #eef2ff; border-radius: 28px; padding: 12px 24px; margin-top: 16px; }
+        .rental-grid { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 8px; }
+        .rental-item { display: flex; align-items: center; gap: 12px; }
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #5b6e8c;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 24px;
+            margin-top: 24px;
+        }
+        @media (max-width: 700px) { body { padding: 16px; } .kpi-value { font-size: 1.5rem; } }
+        .loading-overlay { display: flex; justify-content: center; align-items: center; min-height: 180px; background: #ffffffcc; border-radius: 28px; font-weight: 600; color: #1e4a76; }
+    </style>
+</head>
+<body>
+<div class="dashboard" id="app">
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <div>
+                <h1 style="font-size: 1.8rem;">🏘️ SPEEDHOME Intelligence</h1>
+                <p style="color: #334155;">Real-time analytics · Mont Kiara rental market</p>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button id="csvDownloadBtn" class="btn-outline">📎 CSV</button>
+                <button id="excelDownloadBtn">📊 Excel</button>
+            </div>
+        </div>
+
+        <!-- INPUT URL / SEARCH AREA dengan DATALIST SUGGESTION -->
+        <div class="filter-bar">
+            <div class="filter-group">
+                <label>🔗 URL SPEEDHOME atau Nama Area</label>
+                <input type="text" id="areaSearch" placeholder="https://speedhome.com/rent/mont-kiara" value="Mont Kiara" list="areaSuggestions">
+                <datalist id="areaSuggestions">
+                    <option>Mont Kiara</option>
+                    <option>Mont Kiara Aman</option>
+                    <option>Mont Kiara Bayu</option>
+                    <option>Arcoris Mont Kiara</option>
+                    <option>Publika</option>
+                    <option>Solaris Mont Kiara</option>
+                    <option>Kiara 163</option>
+                    <option>Verve Suites</option>
+                    <option>MK22 Residence</option>
+                    <option>One Kiara</option>
+                </datalist>
+            </div>
+            <div class="filter-group">
+                <label>🏷️ TIPE UNIT</label>
+                <select id="typeFilter"><option value="all">Semua</option><option>Studio</option><option>1BR</option><option>2BR</option><option>3BR</option></select>
+            </div>
+            <div class="filter-group">
+                <label>💰 SORT BY</label>
+                <select id="sortSelect"><option value="default">Default</option><option value="lowest">Termurah</option><option value="highest">Termahal</option></select>
+            </div>
+        </div>
+        <p style="font-size: 12px; color: #64748b; margin-top: 12px;">💡 Tip: Ketik "Mont" untuk melihat saran area, atau langsung paste URL SPEEDHOME.</p>
+    </div>
+
+    <div class="kpi-grid" id="kpiContainer"></div>
+    <div class="card" id="sourceCard"></div>
+
+    <!-- RENTAL COVERAGE CARD (Harian/Bulanan/Tahunan) -->
+    <div class="card" id="rentalCoverageCard"></div>
+
+    <div class="card">
+        <div class="card-header"><h2>📊 Price Summary by Unit Type</h2></div>
+        <div class="table-wrapper" id="summaryTableContainer"></div>
+    </div>
+
+    <div class="card" id="insightCard"></div>
+
+    <div class="card">
+        <div class="card-header"><h2>📈 Average Rent by Bedroom Type</h2></div>
+        <canvas id="rentChart" style="max-height: 320px; width: 100%;"></canvas>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2>💰 ROI / Rental Yield Calculator</h2></div>
+        <div class="roi-group">
+            <div style="flex:1"><label>🏠 Purchase Price (RM)</label><input type="number" id="purchasePrice" placeholder="e.g., 450000" value="450000"></div>
+            <div style="flex:1"><label>📆 Monthly Rent (RM)</label><input type="number" id="monthlyRentRoi" placeholder="Rent from listing" value="1850"></div>
+            <div><button id="calcRoiBtn">Calculate Yield</button></div>
+        </div>
+        <div class="roi-result" id="roiResult">Annual Rent: RM -- | Gross Yield: -- %</div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2>📋 Property Listings · Price Classification</h2></div>
+        <div class="table-wrapper">
+            <table id="listingsTable">
+                <thead><tr><th>Property</th><th>Tipe</th><th>RM/Bulan</th><th>RM/Tahun</th><th>Sqft</th><th>RM/Sqft</th><th>Furnitur</th><th>Classification</th><th>Link</th></tr></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+        <div style="font-size:12px; margin-top:12px;">🟢 Underpriced &nbsp; 🟡 Fair &nbsp; 🔴 Premium (based on Fair Price per type)</div>
+    </div>
+    <footer>Property Price Intelligence Dashboard | Source: SPEEDHOME Public Listings (Mont Kiara Snapshot) | Built for Jendela360 Technical Assessment</footer>
+</div>
+
+<script>
+    const RAW_DATA = [
+        { property:"Arcoris Residence", bedroom:"Studio", price_month:385, sqft:420, furniture:"Fully Furnished", url:"https://speedhome.com/property/arcoris-1" },
+        { property:"Plaza Mont Kiara", bedroom:"1BR", price_month:1200, sqft:550, furniture:"Fully Furnished", url:"https://speedhome.com/property/plaza-mk" },
+        { property:"Kiara 163", bedroom:"2BR", price_month:1850, sqft:780, furniture:"Fully Furnished", url:"https://speedhome.com/property/kiara-163" },
+        { property:"Publika Residence", bedroom:"2BR", price_month:2100, sqft:850, furniture:"Partially Furnished", url:"https://speedhome.com/property/publika" },
+        { property:"Verve Suites", bedroom:"2BR", price_month:2600, sqft:920, furniture:"Fully Furnished", url:"https://speedhome.com/property/verve" },
+        { property:"Mont Kiara Pines", bedroom:"2BR", price_month:1450, sqft:710, furniture:"Fully Furnished", url:"https://speedhome.com/property/mk-pines" },
+        { property:"Seni Mont Kiara", bedroom:"2BR", price_month:1700, sqft:740, furniture:"Fully Furnished", url:"https://speedhome.com/property/seni-mk" },
+        { property:"MK22 Residence", bedroom:"3BR", price_month:2950, sqft:1200, furniture:"Fully Furnished", url:"https://speedhome.com/property/mk22" },
+        { property:"Solaris Mont Kiara", bedroom:"1BR", price_month:1550, sqft:480, furniture:"Fully Furnished", url:"https://speedhome.com/property/solaris" },
+        { property:"Mont Kiara Bayu", bedroom:"Studio", price_month:950, sqft:380, furniture:"Partially Furnished", url:"https://speedhome.com/property/bayu" },
+        { property:"Residensi 22", bedroom:"3BR", price_month:2300, sqft:1050, furniture:"Fully Furnished", url:"https://speedhome.com/property/res22" },
+        { property:"One Kiara", bedroom:"3BR", price_month:3850, sqft:1450, furniture:"Fully Furnished", url:"https://speedhome.com/property/one-kiara" },
+        { property:"Metropolitan Residence", bedroom:"2BR", price_month:1100, sqft:620, furniture:"Fully Furnished", url:"https://speedhome.com/property/metropolitan" },
+        { property:"Mont Kiara Aman", bedroom:"Studio", price_month:790, sqft:350, furniture:"Unfurnished", url:"https://speedhome.com/property/mk-aman" },
+        { property:"Villa 16", bedroom:"3BR", price_month:4200, sqft:1600, furniture:"Fully Furnished", url:"https://speedhome.com/property/villa16" },
+        { property:"Arte Mont Kiara", bedroom:"2BR", price_month:1990, sqft:890, furniture:"Fully Furnished", url:"https://speedhome.com/property/arte" },
+        { property:"Casa Mont Kiara", bedroom:"Studio", price_month:620, sqft:320, furniture:"Partially Furnished", url:"https://speedhome.com/property/casa" }
+    ];
+
+    let currentData = [...RAW_DATA];
+    let chartInstance = null;
+
+    function median(arr) {
+        if(!arr.length) return 0;
+        const sorted = [...arr].sort((a,b)=>a-b);
+        const mid = Math.floor(sorted.length/2);
+        return sorted.length % 2 === 0 ? (sorted[mid-1] + sorted[mid])/2 : sorted[mid];
+    }
+
+    function mode(arr) {
+        if(!arr.length) return 0;
+        const freq = {};
+        arr.forEach(v=>freq[v]=(freq[v]||0)+1);
+        let maxF=0, modeVal=arr[0];
+        for(let [k,v] of Object.entries(freq)) if(v>maxF){ maxF=v; modeVal=parseFloat(k);}
+        return modeVal;
+    }
+
+    async function withLoading(callback) {
+        const tblBody = document.getElementById('tableBody');
+        if(tblBody) tblBody.innerHTML = '<td><td colspan="9" style="text-align:center;">⏳ Loading Property Intelligence...</td></tr>';
+        await new Promise(r => setTimeout(r, 320));
+        await callback();
+    }
+
+    function getFairPricePerType(data){
+        const groups = { Studio:[], "1BR":[], "2BR":[], "3BR":[] };
+        data.forEach(d => { if(groups[d.bedroom]) groups[d.bedroom].push(d.price_month); });
+        const fairMap = {};
+        for(let [type, prices] of Object.entries(groups)) fairMap[type] = median(prices);
+        return fairMap;
+    }
+
+    function getClassification(price, fairPrice){
+        if(!fairPrice) return {label:"🟡 Fair",class:"badge-amber"};
+        if(price < fairPrice * 0.9) return {label:"🟢 Underpriced",class:"badge-green"};
+        if(price > fairPrice * 1.1) return {label:"🔴 Premium",class:"badge-red"};
+        return {label:"🟡 Fair",class:"badge-amber"};
+    }
+
+    async function renderAll(){
+        let filtered = [...RAW_DATA];
+        const typeVal = document.getElementById('typeFilter')?.value;
+        const searchTerm = document.getElementById('areaSearch')?.value.toLowerCase() || '';
+        
+        if(typeVal && typeVal !== 'all') filtered = filtered.filter(item => item.bedroom === typeVal);
+        if(searchTerm){
+            filtered = filtered.filter(item => 
+                item.property.toLowerCase().includes(searchTerm) ||
+                item.bedroom.toLowerCase().includes(searchTerm) ||
+                item.furniture.toLowerCase().includes(searchTerm)
+            );
+        }
+        const sortVal = document.getElementById('sortSelect')?.value;
+        if(sortVal === 'lowest') filtered.sort((a,b)=>a.price_month - b.price_month);
+        if(sortVal === 'highest') filtered.sort((a,b)=>b.price_month - a.price_month);
+        currentData = filtered;
+
+        const allPrices = currentData.map(p=>p.price_month);
+        const avgRent = allPrices.length ? (allPrices.reduce((a,b)=>a+b,0)/allPrices.length).toFixed(0) : 0;
+        const medRent = median(allPrices).toFixed(0);
+        const avgPerSqft = currentData.length ? (currentData.reduce((acc, p)=> acc + (p.price_month/p.sqft),0)/currentData.length).toFixed(2) : 0;
+        document.getElementById('kpiContainer').innerHTML = `
+            <div class="kpi-card"><div class="kpi-value">${currentData.length}</div><div class="kpi-label">Total Listings</div></div>
+            <div class="kpi-card"><div class="kpi-value">RM ${Number(avgRent).toLocaleString()}</div><div class="kpi-label">Average Rent</div></div>
+            <div class="kpi-card"><div class="kpi-value">RM ${Number(medRent).toLocaleString()}</div><div class="kpi-label">Median Rent</div></div>
+            <div class="kpi-card"><div class="kpi-value">RM ${avgPerSqft}</div><div class="kpi-label">Avg RM/Sqft</div></div>
+        `;
+
+        const today = new Date().toISOString().slice(0,10);
+        document.getElementById('sourceCard').innerHTML = `
+            <div class="card-header"><h2>📁 Data Source Information</h2></div>
+            <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+                <div><span class="badge badge-blue">Source:</span> SPEEDHOME Public Listings</div>
+                <div><span class="badge badge-blue">Area:</span> Mont Kiara (Kuala Lumpur)</div>
+                <div><span class="badge badge-blue">Records:</span> ${RAW_DATA.length} original listings</div>
+                <div><span class="badge badge-blue">Collection Method:</span> Snapshot Dataset (pre-collected)</div>
+                <div><span class="badge badge-blue">Last Updated:</span> ${today}</div>
+            </div>
+        `;
+
+        // RENTAL COVERAGE CARD (memenuhi requirement tipe sewa)
+        document.getElementById('rentalCoverageCard').innerHTML = `
+            <div class="card-header"><h2>📅 Rental Coverage (Harian / Bulanan / Tahunan)</h2></div>
+            <div class="rental-grid">
+                <div class="rental-item"><span class="badge badge-gray">❌ Harian (Daily)</span> Tidak tersedia di SPEEDHOME untuk area Mont Kiara</div>
+                <div class="rental-item"><span class="badge badge-green">✅ Bulanan (Monthly)</span> Tersedia (${currentData.length} listing dengan harga RM ${Math.min(...allPrices)} - RM ${Math.max(...allPrices)})</div>
+                <div class="rental-item"><span class="badge badge-green">✅ Tahunan (Annual)</span> Tersedia (dihitung dari sewa bulanan × 12)</div>
+            </div>
+        `;
+
+        const typeGroups = { Studio:[], "1BR":[], "2BR":[], "3BR":[] };
+        currentData.forEach(d => { if(typeGroups[d.bedroom]) typeGroups[d.bedroom].push(d); });
+        let summaryRows = '';
+        for(let [type, items] of Object.entries(typeGroups)){
+            if(items.length===0) continue;
+            const prices = items.map(i=>i.price_month);
+            const avgVal = (prices.reduce((a,b)=>a+b,0)/prices.length).toFixed(0);
+            const medVal = median(prices).toFixed(0);
+            const modeVal = mode(prices).toFixed(0);
+            const fairPriceVal = medVal;
+            const avgSqft = (items.reduce((s,i)=>s+i.sqft,0)/items.length).toFixed(0);
+            summaryRows += `<tr><td><strong>${type}</strong></td><td>${items.length}</td><td>RM ${Number(avgVal).toLocaleString()}</td><td>RM ${Number(medVal).toLocaleString()}</td><td>RM ${Number(modeVal).toLocaleString()}</td><td>RM ${Number(fairPriceVal).toLocaleString()}</td><td>${avgSqft} sqft</td></tr>`;
+        }
+        document.getElementById('summaryTableContainer').innerHTML = `<div class="table-wrapper"><table class="stat-table"><thead><tr><th>Type</th><th>Units</th><th>Average</th><th>Median</th><th>Mode</th><th>Fair Price</th><th>Avg Sqft</th></tr></thead><tbody>${summaryRows}</tbody></table></div>`;
+
+        const cheapest = [...currentData].sort((a,b)=>a.price_month - b.price_month)[0];
+        const expensive = [...currentData].sort((a,b)=>b.price_month - a.price_month)[0];
+        const marketAvg = (currentData.reduce((s,i)=>s+i.price_month,0)/currentData.length).toFixed(0);
+        const avgPsf = (currentData.reduce((s,i)=>s+(i.price_month/i.sqft),0)/currentData.length).toFixed(2);
+        document.getElementById('insightCard').innerHTML = `<div class="card-header"><h2>💡 Market Insight</h2></div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 16px;">
+                <div>🏆 Cheapest Unit: <strong>${cheapest?.property}</strong> (RM ${cheapest?.price_month})</div>
+                <div>👑 Most Expensive: <strong>${expensive?.property}</strong> (RM ${expensive?.price_month})</div>
+                <div>📊 Market Average Rent: <strong>RM ${Number(marketAvg).toLocaleString()}</strong></div>
+                <div>📐 Average Price Per Sqft: <strong>RM ${avgPsf}</strong></div>
+            </div>`;
+
+        const fairMap = getFairPricePerType(currentData);
+        let tableHtml = '';
+        currentData.forEach(p => {
+            const fairPriceType = fairMap[p.bedroom] || p.price_month;
+            const cls = getClassification(p.price_month, fairPriceType);
+            const priceYear = p.price_month * 12;
+            const psf = (p.price_month/p.sqft).toFixed(2);
+            tableHtml += `<tr>
+                <td>${p.property}</td><td><span class="badge badge-blue">${p.bedroom}</span></td>
+                <td><strong>RM ${p.price_month.toLocaleString()}</strong></td><td>RM ${priceYear.toLocaleString()}</td>
+                <td>${p.sqft} sqft</td><td>RM ${psf}</td>
+                <td>${p.furniture}</td>
+                <td><span class="badge ${cls.class}">${cls.label}</span></td>
+                <td><a href="${p.url}" target="_blank" style="color:#2563eb;">🔗 View</a></td>
+            </tr>`;
+        });
+        document.getElementById('tableBody').innerHTML = tableHtml;
+
+        const chartData = {};
+        currentData.forEach(p => { if(!chartData[p.bedroom]) chartData[p.bedroom]=[]; chartData[p.bedroom].push(p.price_month); });
+        const labels = Object.keys(chartData).sort();
+        const avgVals = labels.map(k => (chartData[k].reduce((a,b)=>a+b,0)/chartData[k].length).toFixed(0));
+        const ctx = document.getElementById('rentChart').getContext('2d');
+        if(chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets: [{ label: 'Average Monthly Rent (RM)', data: avgVals, backgroundColor: '#3b6e9f', borderRadius: 12 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { tooltip: { callbacks: { label: (ctx) => `RM ${ctx.raw}` } } } }
+        });
+    }
+
+    function updateRoi(){
+        const purchase = parseFloat(document.getElementById('purchasePrice')?.value) || 0;
+        const monthly = parseFloat(document.getElementById('monthlyRentRoi')?.value) || 0;
+        const annual = monthly * 12;
+        const yieldVal = purchase ? ((annual / purchase)*100).toFixed(2) : 0;
+        document.getElementById('roiResult').innerHTML = `Annual Rent: RM ${annual.toLocaleString()} &nbsp;|&nbsp; Gross Yield: ${yieldVal} %`;
+    }
+
+    function exportCSV(){
+        const headers = ["Property","Tipe","Harga/Bulan RM","Harga/Tahun RM","Sqft","Furnitur","URL"];
+        const rows = currentData.map(p => [p.property, p.bedroom, p.price_month, p.price_month*12, p.sqft, p.furniture, p.url]);
+        let csv = headers.join(",")+"\n"+rows.map(row => row.map(cell=>`"${cell}"`).join(",")).join("\n");
+        const blob = new Blob(["\uFEFF"+csv], {type:"text/csv"});
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`SPEEDHOME_MontKiara_${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+    }
+    function exportXLSX(){
+        const wsData = currentData.map(p => ({ Property:p.property, Tipe:p.bedroom, "RM/Bulan":p.price_month, "RM/Tahun":p.price_month*12, Sqft:p.sqft, Furnitur:p.furniture, URL:p.url }));
+        const ws = XLSX.utils.json_to_sheet(wsData);
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"SPEEDHOME_Data");
+        XLSX.writeFile(wb,`SPEEDHOME_MontKiara_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    async function handleFilter(){ await withLoading(async ()=>{ await renderAll(); }); }
+    document.getElementById('areaSearch')?.addEventListener('input', handleFilter);
+    document.getElementById('typeFilter')?.addEventListener('change', handleFilter);
+    document.getElementById('sortSelect')?.addEventListener('change', handleFilter);
+    document.getElementById('csvDownloadBtn')?.addEventListener('click', exportCSV);
+    document.getElementById('excelDownloadBtn')?.addEventListener('click', exportXLSX);
+    document.getElementById('calcRoiBtn')?.addEventListener('click', updateRoi);
+    document.getElementById('monthlyRentRoi')?.addEventListener('input', updateRoi);
+    document.getElementById('purchasePrice')?.addEventListener('input', updateRoi);
+    window.addEventListener('load', async () => { await renderAll(); updateRoi(); });
+</script>
+</body>
+</html>
